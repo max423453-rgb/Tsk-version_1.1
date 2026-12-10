@@ -1,0 +1,30 @@
+name: Build APK
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q winstrik-android.zip -d proj
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - run: gradle assembleRelease --no-daemon
+        working-directory: proj
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'versionCode \K[0-9]+' proj/app/build.gradle)
+          N=$(grep -oP 'versionName "\K[^"]+' proj/app/build.gradle)
+          cp proj/app/build/outputs/apk/release/app-release.apk "tsk_version-$N.apk"
+          gh release
